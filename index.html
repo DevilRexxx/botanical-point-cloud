@@ -1350,6 +1350,15 @@
       addLavenderSpike(cb, [0.15, -2.6, -0.2], [0.18, 2.45, -0.62], 2400);
       addBabysBreath(cb, [0, 0.1, 0], 5500);
 
+      // Satin champagne-gold & rose ribbon wrap around gathered stems
+      const rGold = [0.94, 0.76, 0.44], rRose = [0.98, 0.58, 0.68], rTmp = [0, 0, 0];
+      for (let i = 0; i < 2600; i++) {
+        const ang = rand() * Math.PI * 2, bandY = -1.78 + (rand() - 0.5) * 0.34;
+        const rad = 0.24 + Math.abs(bandY + 1.78) * 0.15;
+        lerpColor(rGold, rRose, (Math.sin(ang * 2.0) + 1) * 0.5, rTmp);
+        cb.add(Math.cos(ang) * rad, bandY, Math.sin(ang) * rad, jitterColor(rTmp, 0.04), randRange(0.85, 1.25));
+      }
+
       [
         { o: [-0.15, -1.4, 0.1], d: [-0.88, 0.25, 0.38], u: [0, 1, 0], l: 1.55, w: 0.48 },
         { o: [0.15, -1.4, 0.1], d: [0.88, 0.25, 0.35], u: [0, 1, 0], l: 1.55, w: 0.48 },
@@ -1385,6 +1394,11 @@
         case 'marigold': generateMarigold(cb); break;
         case 'bouquet':
         default: generateBouquet(cb); break;
+      }
+      // Subtle ambient floating pollen & firefly motes around every flower
+      for (let i = 0; i < 1400; i++) {
+        const a = rand() * Math.PI * 2, rad = randRange(1.25, 2.75);
+        cb.add(Math.cos(a) * rad, randRange(-2.2, 2.6), Math.sin(a) * rad, rand() < 0.55 ? [1.0, 0.88, 0.56] : [1.0, 0.78, 0.88], randRange(0.75, 1.45));
       }
       const posArr = new Float32Array(TOTAL_PARTICLES * 3);
       const colArr = new Float32Array(TOTAL_PARTICLES * 3);
@@ -1423,7 +1437,7 @@
     controls.maxDistance = 14.0;
     let autoRotateEnabled = true;
     controls.autoRotate = autoRotateEnabled;
-    controls.autoRotateSpeed = 0.52;
+    controls.autoRotateSpeed = 1.15;
     controls.target.set(0, -0.22, 0);
 
     document.getElementById('toggle-rotate-btn').addEventListener('click', (e) => {
@@ -1485,12 +1499,15 @@
           pos.x += sin(uTime * 1.1 + pos.y * 0.65 + aSeed * 6.283) * 0.030 * heightFactor;
           pos.z += cos(uTime * 0.9 + pos.x * 0.55 + aSeed * 6.283) * 0.026 * heightFactor;
           vColor = mix(aPrevColor, aColor, ease);
+          // 3D depth shading: velvety inner occlusion + luminous outer rim light
+          float radialDepth = smoothstep(0.08, 1.35, length(pos.xz));
+          vColor *= mix(0.78, 1.16, radialDepth);
           vColor = mix(vColor, vColor * 1.40 + vec3(0.10, 0.03, 0.02), budFactor * 0.45);
-          vAlpha = 0.88 + 0.12 * sin(uTime * 2.0 + aSeed * 14.0);
+          vAlpha = 0.90 + 0.10 * sin(uTime * 2.0 + aSeed * 14.0);
           vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
           gl_Position = projectionMatrix * mvPosition;
           float size = mix(aPrevSize, aSize, ease);
-          gl_PointSize = clamp(size * uPixelRatio * (33.0 / max(1.0, -mvPosition.z)), 1.4, 15.0);
+          gl_PointSize = clamp(size * uPixelRatio * (36.0 / max(1.0, -mvPosition.z)), 1.5, 16.0);
         }
       `,
       fragmentShader: `
@@ -1500,11 +1517,11 @@
           vec2 uv = gl_PointCoord - vec2(0.5);
           float d = length(uv);
           if (d > 0.5) discard;
-          float core = smoothstep(0.5, 0.06, d);
+          float core = smoothstep(0.5, 0.12, d);
           float alpha = core * vAlpha;
           if (alpha < 0.08) discard;
-          float glow = exp(-d * d * 10.0);
-          gl_FragColor = vec4(vColor * (0.94 + glow * 0.44), alpha);
+          float glow = exp(-d * d * 12.0);
+          gl_FragColor = vec4(vColor * (0.96 + glow * 0.48), alpha);
         }
       `,
       transparent: true,
