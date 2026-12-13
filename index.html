@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Botanical Point Cloud — 16 Interactive 3D Flora</title>
+  <title>Botanical Point Cloud — 22 Interactive 3D Flora</title>
   <style>
     :root {
       --bg: #000000;
@@ -201,7 +201,7 @@
   <header class="hud-top">
     <div class="brand">
       <span class="brand-title" id="species-name">Grand Mixed Bouquet</span>
-      <span class="brand-sub" id="species-latin">Botanical Arrangement · 135,000 Points</span>
+      <span class="brand-sub" id="species-latin">Botanical Arrangement · 160,000 Points</span>
     </div>
     <div class="hud-hint">
       <span class="hint-line">Simulation · Point Cloud</span>
@@ -227,6 +227,12 @@
       <button class="flower-btn" data-flower="iris">Bearded Iris</button>
       <button class="flower-btn" data-flower="strelitzia">Bird of Paradise</button>
       <button class="flower-btn" data-flower="chrysanthemum">Chrysanthemum</button>
+      <button class="flower-btn" data-flower="camellia">Camellia</button>
+      <button class="flower-btn" data-flower="hyacinth">Hyacinth</button>
+      <button class="flower-btn" data-flower="protea">King Protea</button>
+      <button class="flower-btn" data-flower="hibiscus">Hibiscus</button>
+      <button class="flower-btn" data-flower="wisteria">Wisteria</button>
+      <button class="flower-btn" data-flower="marigold">Marigold</button>
       <button class="flower-btn active" data-flower="bouquet">Mixed Bouquet</button>
     </div>
   </nav>
@@ -244,7 +250,7 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    const TOTAL_PARTICLES = 135000;
+    const TOTAL_PARTICLES = 160000;
 
     const SPECIES_META = {
       'lily': { name: 'Stargazer Lily', latin: 'Lilium orientalis' },
@@ -262,6 +268,12 @@
       'iris': { name: 'Bearded Iris', latin: 'Iris germanica' },
       'strelitzia': { name: 'Bird of Paradise', latin: 'Strelitzia reginae' },
       'chrysanthemum': { name: 'Chrysanthemum', latin: 'Chrysanthemum morifolium' },
+      'camellia': { name: 'Formal Camellia', latin: 'Camellia japonica' },
+      'hyacinth': { name: 'Royal Hyacinth', latin: 'Hyacinthus orientalis' },
+      'protea': { name: 'King Protea', latin: 'Protea cynaroides' },
+      'hibiscus': { name: 'Tropical Hibiscus', latin: 'Hibiscus rosa-sinensis' },
+      'wisteria': { name: 'Cascading Wisteria', latin: 'Wisteria sinensis' },
+      'marigold': { name: 'Saffron Marigold', latin: 'Tagetes erecta' },
       'bouquet': { name: 'Grand Mixed Bouquet', latin: 'Botanical Arrangement' }
     };
 
@@ -1070,7 +1082,234 @@
       ].forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.26, 2800, [0.10, 0.34, 0.12], [0.28, 0.58, 0.18], true));
     }
 
-    // 16. GRAND MIXED BOUQUET
+    // 16. FORMAL CAMELLIA (NEW)
+    function buildCamelliaHead(cb, center, dir, scale, count) {
+      const { f, r, u } = makeBasis(dir);
+      const numPetals = 68, perPetal = Math.floor(count / numPetals), goldenAngle = 2.3999632;
+      const deepRose = [0.72, 0.08, 0.26], midPink = [0.96, 0.44, 0.60], pearlRim = [1.0, 0.88, 0.92], tmp = [0, 0, 0];
+      for (let p = 0; p < numPetals; p++) {
+        const layerT = p / (numPetals - 1), theta = p * goldenAngle;
+        const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(theta)).addScaledVector(u, Math.sin(theta)).normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+        const openAngle = 0.16 + Math.pow(layerT, 0.8) * 1.18;
+        const baseRad = (0.04 + layerT * 0.48) * scale, pLen = (0.32 + layerT * 0.42) * scale, pWid = (0.20 + layerT * 0.30) * scale;
+        for (let i = 0; i < perPetal; i++) {
+          const t = Math.pow(rand(), 0.74), s = rand() * 2 - 1;
+          const notch = 1.0 - (t > 0.8 ? Math.exp(-s * s * 14.0) * 0.08 : 0);
+          const w = Math.sin(Math.pow(t, 0.65) * Math.PI) * pWid;
+          const rad = baseRad + Math.sin(t * openAngle) * pLen * notch;
+          const up = Math.cos(t * openAngle * 0.65) * t * pLen - 0.12 * scale;
+          if (t > 0.82) lerpColor(midPink, pearlRim, (t - 0.82) / 0.18, tmp);
+          else lerpColor(deepRose, midPink, t * 0.7 + layerT * 0.4, tmp);
+          cb.add(center[0] + pDir.x * rad + pSide.x * (s * w) + f.x * up, center[1] + pDir.y * rad + pSide.y * (s * w) + f.y * up, center[2] + pDir.z * rad + pSide.z * (s * w) + f.z * up, jitterColor(tmp, 0.035), randRange(0.78, 1.2));
+        }
+      }
+    }
+
+    function generateCamellia(cb) {
+      [
+        { pos: [0.0, 1.35, 0.20], dir: [0.0, 0.72, 0.69], scale: 1.16, count: 48000 },
+        { pos: [-1.15, 0.65, 0.38], dir: [-0.45, 0.58, 0.68], scale: 0.96, count: 40000 },
+        { pos: [1.12, 0.70, 0.15], dir: [0.45, 0.60, 0.66], scale: 0.96, count: 40000 }
+      ].forEach(cm => {
+        cb.addStem([0, -2.9, 0], [cm.pos[0] * 0.2, -1.5, cm.pos[2] * 0.2], [cm.pos[0] * 0.7, cm.pos[1] * 0.4, cm.pos[2] * 0.7], cm.pos, 0.075, 0.045, 3600, [0.14, 0.34, 0.12], [0.26, 0.50, 0.18]);
+        buildCamelliaHead(cb, cm.pos, cm.dir, cm.scale, cm.count);
+      });
+      [
+        { o: [-0.1, -1.3, 0.1], d: [-0.88, 0.30, 0.35], u: [0, 1, 0], l: 1.45, w: 0.56 },
+        { o: [0.1, -1.1, 0.05], d: [0.88, 0.28, 0.32], u: [0, 1, 0], l: 1.45, w: 0.56 },
+        { o: [0.0, -1.7, -0.1], d: [0.05, 0.32, -0.92], u: [0, 1, 0], l: 1.35, w: 0.52 }
+      ].forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.24, 4200, [0.06, 0.26, 0.08], [0.16, 0.46, 0.14], true));
+    }
+
+    // 17. ROYAL HYACINTH (NEW)
+    function generateHyacinth(cb) {
+      const spikes = [
+        { base: [0, -2.8, 0], top: [0, 2.15, 0.05], count: 52000, pal: [[0.14, 0.16, 0.76], [0.34, 0.44, 0.96], [0.74, 0.84, 1.0]] },
+        { base: [-0.25, -2.8, 0.1], top: [-1.05, 1.55, 0.25], count: 42000, pal: [[0.34, 0.14, 0.74], [0.58, 0.38, 0.94], [0.88, 0.76, 1.0]] },
+        { base: [0.25, -2.8, -0.1], top: [1.02, 1.48, -0.15], count: 42000, pal: [[0.12, 0.36, 0.86], [0.38, 0.68, 0.98], [0.80, 0.92, 1.0]] }
+      ];
+      const tmp = [0, 0, 0];
+      spikes.forEach(sp => {
+        cb.addStem(sp.base, [sp.base[0], -1.2, sp.base[2]], [sp.top[0] * 0.7, 0.2, sp.top[2] * 0.7], sp.top, 0.09, 0.05, 3200, [0.16, 0.44, 0.16], [0.30, 0.62, 0.24]);
+        const florets = 75, perFloret = Math.floor((sp.count - 3200) / florets), goldenAngle = 2.3999632;
+        for (let fl = 0; fl < florets; fl++) {
+          const t = fl / (florets - 1), along = 0.44 + t * 0.56;
+          const cx = sp.base[0] + (sp.top[0] - sp.base[0]) * along;
+          const cy = sp.base[1] + (sp.top[1] - sp.base[1]) * along;
+          const cz = sp.base[2] + (sp.top[2] - sp.base[2]) * along;
+          const ang = fl * goldenAngle, rad = (0.14 + Math.sin(t * Math.PI) * 0.22);
+          const nx = Math.cos(ang), nz = Math.sin(ang);
+          const fx = cx + nx * rad, fy = cy, fz = cz + nz * rad;
+          const { f, r, u } = makeBasis([nx, 0.25, nz]);
+          for (let i = 0; i < perFloret; i++) {
+            const pAng = ((i % 6) / 6) * Math.PI * 2;
+            const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(pAng)).addScaledVector(u, Math.sin(pAng)).normalize();
+            const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+            const pt = rand(), ps = rand() * 2 - 1, plen = pt * 0.22, pwid = Math.sin(pt * Math.PI) * 0.075, curl = pt * pt * 0.08;
+            lerpColor(sp.pal[0], sp.pal[2], pt * 0.8 + t * 0.2, tmp);
+            cb.add(fx + pDir.x * plen + pSide.x * (ps * pwid) - f.x * curl, fy + pDir.y * plen + pSide.y * (ps * pwid) - f.y * curl, fz + pDir.z * plen + pSide.z * (ps * pwid) - f.z * curl, jitterColor(tmp, 0.04), randRange(0.8, 1.2));
+          }
+        }
+      });
+      // Thick upright strap leaves
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        cb.addLeaf([0, -2.75, 0], [Math.cos(a) * 0.48, 0.86, Math.sin(a) * 0.48], [0, 1, 0], 2.1, 0.32, 0.28, 3800, [0.12, 0.40, 0.14], [0.28, 0.64, 0.22]);
+      }
+    }
+
+    // 18. KING PROTEA (NEW)
+    function generateProtea(cb) {
+      const center = [0, 0.85, 0.10], { f, r, u } = makeBasis([0.0, 0.80, 0.60]);
+      cb.addStem([0, -2.9, 0], [0, -1.4, 0], [0, -0.2, 0.05], center, 0.11, 0.08, 6500, [0.20, 0.36, 0.16], [0.34, 0.52, 0.22]);
+      // Dense fuzzy cream-gold central dome
+      for (let i = 0; i < 42000; i++) {
+        const theta = rand() * Math.PI * 2, phi = Math.acos(rand()), rad = Math.pow(rand(), 0.35) * 0.72;
+        const px = center[0] + (r.x * Math.cos(theta) + u.x * Math.sin(theta)) * Math.sin(phi) * rad + f.x * Math.cos(phi) * 0.58;
+        const py = center[1] + (r.y * Math.cos(theta) + u.y * Math.sin(theta)) * Math.sin(phi) * rad + f.y * Math.cos(phi) * 0.58;
+        const pz = center[2] + (r.z * Math.cos(theta) + u.z * Math.sin(theta)) * Math.sin(phi) * rad + f.z * Math.cos(phi) * 0.58;
+        const col = Math.cos(phi) > 0.75 ? [0.98, 0.90, 0.72] : [0.94, 0.66, 0.74];
+        cb.add(px, py, pz, jitterColor(col, 0.05), randRange(0.8, 1.25));
+      }
+      // Architectural crown of 38 pointed bracts
+      const numBracts = 38, perBract = Math.floor(92000 / numBracts), goldenAngle = 2.3999632, tmp = [0, 0, 0];
+      for (let b = 0; b < numBracts; b++) {
+        const layerT = b / (numBracts - 1), theta = b * goldenAngle;
+        const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(theta)).addScaledVector(u, Math.sin(theta)).normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+        const open = 0.45 + layerT * 0.72, len = (1.35 + layerT * 0.25), wid = 0.24;
+        for (let i = 0; i < perBract; i++) {
+          const t = Math.pow(rand(), 0.8), s = rand() * 2 - 1;
+          const w = Math.sin(t * Math.PI) * wid * (1 - t * 0.35);
+          const rad = 0.58 + Math.sin(t * open) * len;
+          const up = Math.cos(t * open * 0.72) * t * len - 0.15;
+          if (t > 0.84) lerpColor([0.96, 0.48, 0.64], [1.0, 0.94, 0.96], (t - 0.84) / 0.16, tmp);
+          else lerpColor([0.62, 0.14, 0.30], [0.96, 0.48, 0.64], t / 0.84, tmp);
+          cb.add(center[0] + pDir.x * rad + pSide.x * (s * w) + f.x * up, center[1] + pDir.y * rad + pSide.y * (s * w) + f.y * up, center[2] + pDir.z * rad + pSide.z * (s * w) + f.z * up, jitterColor(tmp, 0.04), randRange(0.8, 1.25));
+        }
+      }
+      [
+        { o: [0, -1.6, 0], d: [-0.85, 0.40, 0.32], u: [0, 1, 0], l: 1.5, w: 0.46 },
+        { o: [0, -1.4, 0], d: [0.85, 0.38, 0.28], u: [0, 1, 0], l: 1.5, w: 0.46 },
+        { o: [0, -1.8, 0], d: [0.1, 0.42, -0.88], u: [0, 1, 0], l: 1.4, w: 0.44 }
+      ].forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.22, 6000, [0.14, 0.34, 0.14], [0.28, 0.52, 0.22]));
+    }
+
+    // 19. TROPICAL HIBISCUS (NEW)
+    function buildHibiscusHead(cb, center, dir, scale, count) {
+      const { f, r, u } = makeBasis(dir);
+      const perPetal = Math.floor((count * 0.84) / 5), colPts = count - perPetal * 5;
+      const eyeRed = [0.38, 0.02, 0.08], coralBody = [0.98, 0.22, 0.30], edgeWarm = [1.0, 0.56, 0.48], tmp = [0, 0, 0];
+      for (let p = 0; p < 5; p++) {
+        const ang = (p / 5) * Math.PI * 2;
+        const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(ang)).addScaledVector(u, Math.sin(ang)).normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+        for (let i = 0; i < perPetal; i++) {
+          const t = Math.pow(rand(), 0.72), s = rand() * 2 - 1;
+          const wid = Math.sin(Math.pow(t, 0.6) * Math.PI * 0.88) * 0.72 * scale;
+          const ruffle = Math.sin(s * 12.0 + t * 8.0) * 0.045 * scale * t;
+          const forward = (Math.sin(t * Math.PI * 0.6) * 0.35 - t * t * 0.22) * scale + ruffle;
+          if (t < 0.26) lerpColor(eyeRed, coralBody, t / 0.26, tmp);
+          else lerpColor(coralBody, edgeWarm, (t - 0.26) / 0.74, tmp);
+          cb.add(center[0] + pDir.x * (t * 1.35 * scale) + pSide.x * (s * wid) + f.x * forward, center[1] + pDir.y * (t * 1.35 * scale) + pSide.y * (s * wid) + f.y * forward, center[2] + pDir.z * (t * 1.35 * scale) + pSide.z * (s * wid) + f.z * forward, jitterColor(tmp, 0.04), randRange(0.8, 1.25));
+        }
+      }
+      // Dramatic projecting staminal column + golden pollen anthers
+      for (let i = 0; i < colPts; i++) {
+        const t = rand(), len = t * 1.45 * scale, isAnther = t > 0.55 && rand() < 0.45;
+        const rad = isAnther ? randRange(0.05, 0.14) * scale : 0.025 * scale;
+        const a = rand() * Math.PI * 2;
+        const col = isAnther ? [1.0, 0.82, 0.14] : (t > 0.88 ? [0.85, 0.12, 0.22] : [0.96, 0.52, 0.58]);
+        cb.add(center[0] + (r.x * Math.cos(a) + u.x * Math.sin(a)) * rad + f.x * len, center[1] + (r.y * Math.cos(a) + u.y * Math.sin(a)) * rad + f.y * len, center[2] + (r.z * Math.cos(a) + u.z * Math.sin(a)) * rad + f.z * len, jitterColor(col, 0.04), isAnther ? 1.45 : 0.9);
+      }
+    }
+
+    function generateHibiscus(cb) {
+      [
+        { pos: [0.0, 1.35, 0.20], dir: [0.04, 0.45, 0.89], scale: 1.15, count: 52000 },
+        { pos: [-1.25, 0.55, 0.35], dir: [-0.55, 0.35, 0.76], scale: 0.95, count: 44000 },
+        { pos: [1.22, 0.62, 0.10], dir: [0.52, 0.38, 0.76], scale: 0.95, count: 44000 }
+      ].forEach(hb => {
+        cb.addStem([0, -2.9, 0], [hb.pos[0] * 0.2, -1.5, hb.pos[2] * 0.2], [hb.pos[0] * 0.7, hb.pos[1] * 0.4, hb.pos[2] * 0.7], hb.pos, 0.075, 0.045, 3800, [0.14, 0.38, 0.12], [0.28, 0.58, 0.18]);
+        buildHibiscusHead(cb, hb.pos, hb.dir, hb.scale, hb.count);
+      });
+      [
+        { o: [-0.1, -1.4, 0.1], d: [-0.88, 0.28, 0.35], u: [0, 1, 0], l: 1.5, w: 0.56 },
+        { o: [0.1, -1.2, 0.05], d: [0.88, 0.26, 0.32], u: [0, 1, 0], l: 1.5, w: 0.56 },
+        { o: [0.0, -1.7, -0.1], d: [0.05, 0.35, -0.90], u: [0, 1, 0], l: 1.4, w: 0.52 }
+      ].forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.25, 2800, [0.10, 0.34, 0.10], [0.26, 0.56, 0.18], true));
+    }
+
+    // 20. CASCADING WISTERIA (NEW)
+    function generateWisteria(cb) {
+      const barkA = [0.26, 0.18, 0.14], barkB = [0.40, 0.30, 0.22];
+      cb.addStem([-1.8, -2.9, -0.2], [-1.6, 0.2, -0.1], [-0.8, 2.3, 0.1], [1.75, 2.15, 0.2], 0.11, 0.04, 11000, barkA, barkB);
+      const racemes = [
+        { top: [-1.15, 1.95, 0.15], len: 2.55, count: 26000 },
+        { top: [-0.42, 2.22, 0.22], len: 2.95, count: 30000 },
+        { top: [0.35, 2.28, 0.10], len: 2.85, count: 29000 },
+        { top: [1.05, 2.18, 0.25], len: 2.45, count: 25000 },
+        { top: [1.58, 2.08, 0.12], len: 2.05, count: 21000 }
+      ];
+      const deepPurple = [0.42, 0.20, 0.78], softLav = [0.72, 0.58, 0.98], creamTip = [0.96, 0.92, 1.0], tmp = [0, 0, 0];
+      racemes.forEach(rc => {
+        cb.addStem(rc.top, [rc.top[0], rc.top[1] - rc.len * 0.33, rc.top[2]], [rc.top[0], rc.top[1] - rc.len * 0.66, rc.top[2]], [rc.top[0], rc.top[1] - rc.len, rc.top[2]], 0.025, 0.01, 1200, [0.24, 0.48, 0.20], [0.34, 0.58, 0.26]);
+        for (let i = 0; i < rc.count - 1200; i++) {
+          const t = Math.pow(rand(), 0.85); // 0 = top, 1 = bottom tip
+          const y = rc.top[1] - t * rc.len;
+          const taper = (1 - t * 0.72) * (0.36 + 0.14 * Math.sin(t * Math.PI));
+          const ang = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * taper;
+          if (t < 0.55) lerpColor(deepPurple, softLav, t / 0.55, tmp);
+          else lerpColor(softLav, creamTip, (t - 0.55) / 0.45, tmp);
+          cb.add(rc.top[0] + Math.cos(ang) * rad, y, rc.top[2] + Math.sin(ang) * rad, jitterColor(tmp, 0.05), randRange(0.8, 1.32));
+        }
+      });
+      // Pinnate green leaves at the top arch
+      for (let i = 0; i < 8; i++) {
+        const x = -1.3 + i * 0.4;
+        cb.addLeaf([x, 2.15, 0.1], [randRange(-0.4, 0.4), 0.5, randRange(0.4, 0.8)], [0, 1, 0], 1.1, 0.28, 0.3, 2200, [0.14, 0.42, 0.14], [0.32, 0.68, 0.22]);
+      }
+    }
+
+    // 21. SAFFRON MARIGOLD (NEW)
+    function buildMarigoldHead(cb, center, dir, scale, count) {
+      const { f, r, u } = makeBasis(dir);
+      const numPetals = 130, perPetal = Math.floor(count / numPetals), goldenAngle = 2.3999632;
+      const saffron = [0.92, 0.28, 0.01], tangerine = [1.0, 0.56, 0.04], goldRim = [1.0, 0.86, 0.18], tmp = [0, 0, 0];
+      for (let p = 0; p < numPetals; p++) {
+        const layerT = p / (numPetals - 1), phi = layerT * Math.PI * 0.62, theta = p * goldenAngle;
+        const pDir = new THREE.Vector3().addScaledVector(f, Math.cos(phi)).addScaledVector(r, Math.sin(phi) * Math.cos(theta)).addScaledVector(u, Math.sin(phi) * Math.sin(theta)).normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+        const pUp = new THREE.Vector3().crossVectors(pSide, pDir).normalize();
+        const baseR = (0.12 + layerT * 0.34) * scale, pLen = (0.28 + layerT * 0.36) * scale, pWid = (0.14 + layerT * 0.10) * scale;
+        for (let i = 0; i < perPetal; i++) {
+          const t = Math.pow(rand(), 0.76), s = rand() * 2 - 1;
+          const pleat = Math.sin(s * 14.0) * 0.04 * scale * t;
+          const w = Math.sin(t * Math.PI * 0.9) * pWid, dist = baseR + t * pLen;
+          if (t < 0.45) lerpColor(saffron, tangerine, t / 0.45, tmp);
+          else lerpColor(tangerine, goldRim, (t - 0.45) / 0.55, tmp);
+          cb.add(center[0] + pDir.x * dist + pSide.x * (s * w) + pUp.x * pleat, center[1] + pDir.y * dist + pSide.y * (s * w) + pUp.y * pleat, center[2] + pDir.z * dist + pSide.z * (s * w) + pUp.z * pleat, jitterColor(tmp, 0.04), randRange(0.8, 1.25));
+        }
+      }
+    }
+
+    function generateMarigold(cb) {
+      [
+        { pos: [0.0, 1.38, 0.18], dir: [0.02, 0.56, 0.83], scale: 1.16, count: 52000 },
+        { pos: [-1.18, 0.68, 0.35], dir: [-0.45, 0.46, 0.77], scale: 0.96, count: 44000 },
+        { pos: [1.15, 0.72, 0.15], dir: [0.45, 0.48, 0.75], scale: 0.96, count: 44000 }
+      ].forEach(mg => {
+        cb.addStem([0, -2.9, 0], [mg.pos[0] * 0.2, -1.5, mg.pos[2] * 0.2], [mg.pos[0] * 0.7, mg.pos[1] * 0.4, mg.pos[2] * 0.7], mg.pos, 0.075, 0.048, 4200, [0.14, 0.38, 0.12], [0.28, 0.58, 0.18]);
+        buildMarigoldHead(cb, mg.pos, mg.dir, mg.scale, mg.count);
+      });
+      [
+        { o: [-0.1, -1.4, 0.1], d: [-0.85, 0.30, 0.38], u: [0, 1, 0], l: 1.4, w: 0.48 },
+        { o: [0.1, -1.2, 0.05], d: [0.85, 0.28, 0.35], u: [0, 1, 0], l: 1.4, w: 0.48 }
+      ].forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.26, 3600, [0.10, 0.34, 0.12], [0.28, 0.58, 0.18], true));
+    }
+
+    // 22. GRAND MIXED BOUQUET (160k Upgraded Florist Arrangement)
     function addBabysBreath(cb, origin, count) {
       const stemCol = [0.26, 0.48, 0.24], white = [0.98, 0.98, 1.0], blush = [1.0, 0.92, 0.96], tmp = [0, 0, 0];
       const clusters = 18, perCluster = Math.floor(count / clusters);
@@ -1138,6 +1377,12 @@
         case 'iris': generateIris(cb); break;
         case 'strelitzia': generateStrelitzia(cb); break;
         case 'chrysanthemum': generateChrysanthemum(cb); break;
+        case 'camellia': generateCamellia(cb); break;
+        case 'hyacinth': generateHyacinth(cb); break;
+        case 'protea': generateProtea(cb); break;
+        case 'hibiscus': generateHibiscus(cb); break;
+        case 'wisteria': generateWisteria(cb); break;
+        case 'marigold': generateMarigold(cb); break;
         case 'bouquet':
         default: generateBouquet(cb); break;
       }
@@ -1277,7 +1522,7 @@
     function switchFlower(type) {
       const meta = SPECIES_META[type] || SPECIES_META.bouquet;
       document.getElementById('species-name').textContent = meta.name;
-      document.getElementById('species-latin').textContent = `${meta.latin} · 135,000 Points`;
+      document.getElementById('species-latin').textContent = `${meta.latin} · 160,000 Points`;
 
       let data = cache.get(type);
       if (!data) {
