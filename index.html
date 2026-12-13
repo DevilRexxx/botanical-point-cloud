@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Botanical Point Cloud — Interactive 3D Flora</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --glass: rgba(18, 18, 22, 0.65);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --text-muted: rgba(255, 255, 255, 0.56);
+      --text-main: rgba(255, 255, 255, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 45%, #09090d 0%, #020204 55%, #000000 100%);
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Subtle HUD */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 20px 26px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.36);
+    }
+
+    .hud-hint {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hint-line {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.38);
+    }
+
+    /* Bottom Pill Bar */
+    .controls-wrap {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: calc(100vw - 24px);
+    }
+
+    .flower-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .flower-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .flower-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      padding: 8px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.25s ease, color 0.25s ease, transform 0.15s ease;
+    }
+
+    .flower-btn:hover {
+      color: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .flower-btn:active {
+      transform: scale(0.96);
+    }
+
+    .flower-btn.active {
+      background: #ffffff;
+      color: #050508;
+      font-weight: 600;
+      box-shadow: 0 2px 14px rgba(255, 255, 255, 0.22);
+    }
+
+    @media (max-width: 640px) {
+      .hud-top {
+        padding: 14px 16px;
+      }
+      .controls-wrap {
+        bottom: 16px;
+      }
+      .flower-btn {
+        font-size: 11px;
+        padding: 7px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <header class="hud-top">
+    <div class="brand">
+      <span class="brand-title" id="species-name">Botanical Point Cloud</span>
+      <span class="brand-sub" id="species-latin">72,000 Procedural Particles</span>
+    </div>
+    <div class="hud-hint">
+      <span class="hint-line">Simulation · WebGL</span>
+      <span class="hint-line">Drag: Rotate · Scroll: Zoom</span>
+    </div>
+  </header>
+
+  <nav class="controls-wrap" aria-label="Flower selection">
+    <div class="flower-bar" id="flower-bar">
+      <button class="flower-btn" data-flower="lily">Lily</button>
+      <button class="flower-btn" data-flower="rose">Rose</button>
+      <button class="flower-btn" data-flower="spider-lily">Spider Lily</button>
+      <button class="flower-btn" data-flower="sunflower">Sunflower</button>
+      <button class="flower-btn" data-flower="lavender">Lavender</button>
+      <button class="flower-btn" data-flower="hydrangea">Hydrangea</button>
+      <button class="flower-btn active" data-flower="bouquet">Mixed Bouquet</button>
+    </div>
+  </nav>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const TOTAL_PARTICLES = 75000;
+
+    const SPECIES_META = {
+      'lily': { name: 'Stargazer Lily', latin: 'Lilium orientalis' },
+      'rose': { name: 'Velvet Rose', latin: 'Rosa hybrida' },
+      'spider-lily': { name: 'Red Spider Lily', latin: 'Lycoris radiata' },
+      'sunflower': { name: 'Golden Sunflower', latin: 'Helianthus annuus' },
+      'lavender': { name: 'English Lavender', latin: 'Lavandula angustifolia' },
+      'hydrangea': { name: 'Mophead Hydrangea', latin: 'Hydrangea macrophylla' },
+      'bouquet': { name: 'Mixed Bouquet', latin: 'Botanical Arrangement' }
+    };
+
+    // Deterministic-friendly fast PRNG for crisp repeatable blooms
+    let rngState = 1337;
+    function seedRng(s) { rngState = s >>> 0; }
+    function rand() {
+      rngState = (rngState * 1664525 + 1013904223) >>> 0;
+      return rngState / 4294967296;
+    }
+    function randRange(min, max) {
+      return min + rand() * (max - min);
+    }
+
+    // Color helpers
+    function lerpColor(c1, c2, t, out) {
+      out[0] = c1[0] + (c2[0] - c1[0]) * t;
+      out[1] = c1[1] + (c2[1] - c1[1]) * t;
+      out[2] = c1[2] + (c2[2] - c1[2]) * t;
+    }
+
+    function jitterColor(c, amount = 0.05) {
+      return [
+        Math.min(1, Math.max(0, c[0] + (rand() - 0.5) * amount)),
+        Math.min(1, Math.max(0, c[1] + (rand() - 0.5) * amount)),
+        Math.min(1, Math.max(0, c[2] + (rand() - 0.5) * amount))
+      ];
+    }
+
+    // Point cloud collector
+    class CloudBuilder {
+      constructor() {
+        this.positions = [];
+        this.colors = [];
+        this.sizes = [];
+      }
+
+      add(x, y, z, col, size = 1.0) {
+        this.positions.push(x, y, z);
+        this.colors.push(col[0], col[1], col[2]);
+        this.sizes.push(size);
+      }
+
+      // Cubic Bezier stem with radial thickness
+      addStem(p0, p1, p2, p3, rStart, rEnd, count, colBase, colTip) {
+        const tmp = [0, 0, 0];
+        for (let i = 0; i < count; i++) {
+          const t = rand();
+          const mt = 1 - t;
+          const mt2 = mt * mt;
+          const t2 = t * t;
+          const bx = mt2 * mt * p0[0] + 3 * mt2 * t * p1[0] + 3 * mt * t2 * p2[0] + t2 * t * p3[0];
+          const by = mt2 * mt * p0[1] + 3 * mt2 * t * p1[1] + 3 * mt * t2 * p2[1] + t2 * t * p3[1];
+          const bz = mt2 * mt * p0[2] + 3 * mt2 * t * p1[2] + 3 * mt * t2 * p2[2] + t2 * t * p3[2];
+
+          const angle = rand() * Math.PI * 2;
+          const rad = (rStart + (rEnd - rStart) * t) * Math.sqrt(rand() * 0.4 + 0.6);
+          lerpColor(colBase, colTip, t, tmp);
+          this.add(
+            bx + Math.cos(angle) * rad,
+            by,
+            bz + Math.sin(angle) * rad,
+            jitterColor(tmp, 0.04),
+            randRange(0.75, 1.15)
+          );
+        }
+      }
+
+      // Botanical curved leaf
+      addLeaf(origin, dir, up, length, width, curl, count, colBase, colTip) {
+        const d = new THREE.Vector3(...dir).normalize();
+        const u = new THREE.Vector3(...up).normalize();
+        const side = new THREE.Vector3().crossVectors(d, u).normalize();
+        u.crossVectors(side, d).normalize();
+
+        const tmp = [0, 0, 0];
+        for (let i = 0; i < count; i++) {
+          const t = Math.pow(rand(), 0.85);
+          const s = (rand() * 2 - 1);
+          const wProfile = Math.sin(t * Math.PI) * Math.pow(1 - t * 0.45, 0.5);
+          const lateral = s * width * wProfile;
+          const arch = Math.sin(t * Math.PI * 0.85) * length * 0.14 - t * t * curl;
+          const cup = Math.abs(s) * width * 0.12 * wProfile;
+
+          const px = origin[0] + d.x * (t * length) + side.x * lateral + u.x * (arch + cup);
+          const py = origin[1] + d.y * (t * length) + side.y * lateral + u.y * (arch + cup);
+          const pz = origin[2] + d.z * (t * length) + side.z * lateral + u.z * (arch + cup);
+
+          // Highlight central midrib slightly
+          const isMidrib = Math.abs(s) < 0.07;
+          lerpColor(colBase, colTip, t * 0.8 + (isMidrib ? 0.2 : 0), tmp);
+          this.add(px, py, pz, jitterColor(tmp, 0.05), isMidrib ? 1.15 : randRange(0.7, 1.1));
+        }
+      }
+    }
+
+    // Helper: create local orthonormal basis from forward normal
+    function makeBasis(dir) {
+      const f = new THREE.Vector3(...dir).normalize();
+      const ref = Math.abs(f.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      const r = new THREE.Vector3().crossVectors(ref, f).normalize();
+      const u = new THREE.Vector3().crossVectors(f, r).normalize();
+      return { f, r, u };
+    }
+
+    // 1. STARGAZER LILY
+    function buildLilyHead(cb, center, dir, scale, count) {
+      const { f, r, u } = makeBasis(dir);
+      const perPetal = Math.floor((count * 0.84) / 6);
+      const stamenCount = Math.floor(count * 0.16);
+
+      const throatCol = [0.55, 0.04, 0.18];
+      const midCol = [0.92, 0.12, 0.36];
+      const edgeCol = [1.0, 0.88, 0.93];
+      const tmp = [0, 0, 0];
+
+      for (let p = 0; p < 6; p++) {
+        const angle = (p / 6) * Math.PI * 2 + (p % 2 === 0 ? 0 : 0.05);
+        const pDir = new THREE.Vector3()
+          .addScaledVector(r, Math.cos(angle))
+          .addScaledVector(u, Math.sin(angle))
+          .normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+        const isInner = p % 2 === 1;
+        const pLen = (isInner ? 1.48 : 1.58) * scale;
+        const pWid = (isInner ? 0.44 : 0.40) * scale;
+
+        for (let i = 0; i < perPetal; i++) {
+          const t = Math.pow(rand(), 0.78);
+          const s = (rand() * 2 - 1);
+          const w = Math.sin(Math.pow(t, 0.75) * Math.PI) * pWid;
+          const lateral = s * w;
+
+          // Lily petals flare out and recurve back at the tips
+          const forward = (Math.sin(t * Math.PI * 0.65) * 0.55 - t * t * 0.42) * pLen;
+          const radial = t * pLen * 0.92;
+          const cup = (1 - s * s) * 0.08 * scale - Math.abs(s) * 0.05 * scale;
+
+          const px = center[0] + pDir.x * radial + pSide.x * lateral + f.x * (forward + cup);
+          const py = center[1] + pDir.y * radial + pSide.y * lateral + f.y * (forward + cup);
+          const pz = center[2] + pDir.z * radial + pSide.z * lateral + f.z * (forward + cup);
+
+          // Color: dark throat -> bright magenta mid -> white rim
+          const edgeFactor = Math.pow(Math.abs(s), 2.4);
+          if (edgeFactor > 0.55 || t > 0.88) {
+            lerpColor(midCol, edgeCol, Math.min(1, (edgeFactor - 0.55) * 2.2 + (t > 0.88 ? (t - 0.88) * 8 : 0)), tmp);
+          } else {
+            lerpColor(throatCol, midCol, Math.min(1, t * 1.4), tmp);
+            // Dark speckles near throat
+            if (t > 0.15 && t < 0.6 && Math.abs(s) < 0.55 && rand() < 0.12) {
+              tmp[0] *= 0.35; tmp[1] *= 0.1; tmp[2] *= 0.25;
+            }
+          }
+          cb.add(px, py, pz, jitterColor(tmp, 0.05), randRange(0.85, 1.35));
+        }
+      }
+
+      // 6 Stamens + central pistil
+      const perStamen = Math.floor(stamenCount / 7);
+      for (let st = 0; st < 7; st++) {
+        const isPistil = st === 6;
+        const a = (st / 6) * Math.PI * 2 + 0.5;
+        const sDir = isPistil
+          ? f.clone()
+          : new THREE.Vector3().addScaledVector(f, 0.82).addScaledVector(r, Math.cos(a) * 0.38).addScaledVector(u, Math.sin(a) * 0.38).normalize();
+
+        for (let i = 0; i < perStamen; i++) {
+          const t = rand();
+          const len = (isPistil ? 1.15 : 1.05) * scale * t;
+          const curve = Math.sin(t * Math.PI * 0.5) * 0.12 * scale;
+          const isAnther = !isPistil && t > 0.86;
+          const spread = isAnther ? 0.06 * scale : 0.015 * scale;
+
+          const px = center[0] + sDir.x * len + (rand() - 0.5) * spread + f.x * curve;
+          const py = center[1] + sDir.y * len + (rand() - 0.5) * spread + f.y * curve;
+          const pz = center[2] + sDir.z * len + (rand() - 0.5) * spread + f.z * curve;
+
+          const col = isAnther ? [0.98, 0.72, 0.12] : (isPistil ? [0.65, 0.88, 0.38] : [0.95, 0.9, 0.75]);
+          cb.add(px, py, pz, jitterColor(col, 0.06), isAnther ? 1.45 : 0.9);
+        }
+      }
+    }
+
+    function generateLily(cb) {
+      const stemBase = [0.22, 0.52, 0.18];
+      const stemTip = [0.38, 0.72, 0.25];
+      const blooms = [
+        { pos: [0.0, 1.55, 0.15], dir: [0.05, 0.55, 0.83], scale: 1.05, count: 16500 },
+        { pos: [-1.45, 0.75, 0.35], dir: [-0.62, 0.35, 0.70], scale: 0.92, count: 14500 },
+        { pos: [1.35, 0.65, -0.25], dir: [0.60, 0.40, 0.68], scale: 0.90, count: 14500 },
+        { pos: [-0.35, 2.35, -0.55], dir: [-0.12, 0.65, 0.75], scale: 0.82, count: 12000 }
+      ];
+
+      blooms.forEach(b => {
+        cb.addStem(
+          [0, -2.9, 0],
+          [b.pos[0] * 0.25, -1.5, b.pos[2] * 0.25],
+          [b.pos[0] * 0.75, b.pos[1] * 0.4, b.pos[2] * 0.75],
+          b.pos,
+          0.07, 0.045, 2400, stemBase, stemTip
+        );
+        buildLilyHead(cb, b.pos, b.dir, b.scale, b.count);
+      });
+
+      // Long lance leaves
+      const leaves = [
+        { o: [0.0, -1.6, 0.0], d: [-0.8, 0.45, 0.35], u: [0, 1, 0], l: 1.9, w: 0.34 },
+        { o: [0.05, -1.2, 0.05], d: [0.85, 0.4, 0.25], u: [0, 1, 0], l: 1.85, w: 0.32 },
+        { o: [-0.1, -0.5, -0.05], d: [-0.7, 0.35, -0.55], u: [0, 1, 0], l: 1.65, w: 0.28 },
+        { o: [0.1, -0.7, 0.1], d: [0.55, 0.3, 0.75], u: [0, 1, 0], l: 1.6, w: 0.28 },
+        { o: [0.0, -2.1, 0.0], d: [0.2, 0.5, -0.85], u: [0, 1, 0], l: 1.75, w: 0.30 }
+      ];
+      leaves.forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.35, 1600, [0.12, 0.38, 0.12], [0.34, 0.68, 0.20]));
+    }
+
+    // 2. VELVET ROSE
+    function buildRoseHead(cb, center, dir, scale, count) {
+      const { f, r, u } = makeBasis(dir);
+      const numPetals = 36;
+      const perPetal = Math.floor(count / numPetals);
+      const goldenAngle = 2.3999632;
+
+      const deepRed = [0.42, 0.02, 0.08];
+      const midRed = [0.85, 0.08, 0.20];
+      const rimPink = [1.0, 0.74, 0.80];
+      const tmp = [0, 0, 0];
+
+      for (let p = 0; p < numPetals; p++) {
+        const layerT = p / (numPetals - 1);
+        const theta = p * goldenAngle;
+        const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(theta)).addScaledVector(u, Math.sin(theta)).normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+
+        const openAngle = 0.18 + layerT * 1.05; // inner tight, outer open
+        const baseRad = (0.06 + layerT * 0.42) * scale;
+        const pHeight = (0.58 + layerT * 0.48) * scale;
+        const pWidth = (0.28 + layerT * 0.46) * scale;
+
+        for (let i = 0; i < perPetal; i++) {
+          const t = Math.pow(rand(), 0.75); // height along petal
+          const s = rand() * 2 - 1;         // width across petal
+          const wShape = Math.sin(Math.pow(t, 0.65) * Math.PI * 0.92);
+
+          const lateral = s * pWidth * wShape;
+          const outDist = baseRad + Math.sin(t * openAngle) * pHeight + (1 - s * s) * 0.06 * scale;
+          const curlBack = t > 0.72 ? Math.pow((t - 0.72) / 0.28, 2) * 0.18 * scale * layerT : 0;
+          const upDist = Math.cos(t * openAngle * 0.65) * t * pHeight - 0.15 * scale;
+
+          const px = center[0] + pDir.x * (outDist + curlBack) + pSide.x * lateral + f.x * upDist;
+          const py = center[1] + pDir.y * (outDist + curlBack) + pSide.y * lateral + f.y * upDist;
+          const pz = center[2] + pDir.z * (outDist + curlBack) + pSide.z * lateral + f.z * upDist;
+
+          // Velvety shading: dark inner base, rich crimson body, frosted pink/white rim
+          if (t > 0.84) {
+            lerpColor(midRed, rimPink, (t - 0.84) / 0.16, tmp);
+          } else {
+            lerpColor(deepRed, midRed, Math.min(1, t * 0.9 + layerT * 0.45), tmp);
+          }
+          cb.add(px, py, pz, jitterColor(tmp, 0.045), t > 0.88 ? randRange(1.0, 1.45) : randRange(0.75, 1.15));
+        }
+      }
+    }
+
+    function generateRose(cb) {
+      const stemBase = [0.16, 0.40, 0.14];
+      const stemTip = [0.28, 0.58, 0.20];
+      const roses = [
+        { pos: [0.0, 1.35, 0.25], dir: [0.0, 0.75, 0.66], scale: 1.15, count: 16500 },
+        { pos: [-1.15, 0.65, 0.45], dir: [-0.45, 0.60, 0.66], scale: 0.95, count: 13500 },
+        { pos: [1.10, 0.75, 0.10], dir: [0.45, 0.65, 0.61], scale: 0.98, count: 13500 },
+        { pos: [-0.35, 1.95, -0.65], dir: [-0.15, 0.85, 0.50], scale: 0.88, count: 11500 },
+        { pos: [0.35, -0.15, 0.85], dir: [0.20, 0.45, 0.87], scale: 0.82, count: 10000 }
+      ];
+
+      roses.forEach(rs => {
+        cb.addStem(
+          [0, -2.9, 0],
+          [rs.pos[0] * 0.2, -1.6, rs.pos[2] * 0.2],
+          [rs.pos[0] * 0.7, rs.pos[1] * 0.35, rs.pos[2] * 0.7],
+          rs.pos,
+          0.075, 0.045, 1800, stemBase, stemTip
+        );
+        buildRoseHead(cb, rs.pos, rs.dir, rs.scale, rs.count);
+      });
+
+      const leaves = [
+        { o: [-0.1, -1.4, 0.1], d: [-0.85, 0.35, 0.35], u: [0, 1, 0], l: 1.25, w: 0.48 },
+        { o: [0.1, -1.2, 0.05], d: [0.85, 0.30, 0.35], u: [0, 1, 0], l: 1.25, w: 0.48 },
+        { o: [0.0, -1.8, -0.1], d: [0.1, 0.4, -0.9], u: [0, 1, 0], l: 1.2, w: 0.44 },
+        { o: [-0.2, -0.6, 0.2], d: [-0.7, 0.2, 0.68], u: [0, 1, 0], l: 1.1, w: 0.42 }
+      ];
+      leaves.forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.22, 1300, [0.10, 0.32, 0.10], [0.28, 0.56, 0.18]));
+    }
+
+    // 3. RED SPIDER LILY (Lycoris radiata)
+    function buildSpiderLilyHead(cb, center, scale, count) {
+      const florets = 6;
+      const perFloret = Math.floor(count / florets);
+      const redBase = [0.78, 0.04, 0.06];
+      const redMid = [0.98, 0.16, 0.08];
+      const goldTip = [1.0, 0.62, 0.10];
+      const tmp = [0, 0, 0];
+
+      for (let fl = 0; fl < florets; fl++) {
+        const fAngle = (fl / florets) * Math.PI * 2;
+        const fDir = new THREE.Vector3(Math.cos(fAngle), 0.35, Math.sin(fAngle)).normalize();
+        const { f, r, u } = makeBasis([fDir.x, fDir.y, fDir.z]);
+
+        const petalPts = Math.floor(perFloret * 0.55);
+        const stamenPts = perFloret - petalPts;
+
+        // 6 narrow wavy recurved petals per floret
+        for (let i = 0; i < petalPts; i++) {
+          const pIdx = i % 6;
+          const pAng = (pIdx / 6) * Math.PI * 2;
+          const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(pAng)).addScaledVector(u, Math.sin(pAng)).normalize();
+          const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+
+          const t = rand();
+          const s = rand() * 2 - 1;
+          const len = 0.85 * scale;
+          const wid = 0.075 * scale * Math.sin(t * Math.PI);
+          const wave = Math.sin(t * 14.0) * 0.025 * scale;
+          const recurve = t * t * 0.48 * scale;
+
+          const px = center[0] + fDir.x * 0.18 * scale + pDir.x * (t * len) + pSide.x * (s * wid + wave) - f.x * recurve;
+          const py = center[1] + fDir.y * 0.18 * scale + pDir.y * (t * len) + pSide.y * (s * wid + wave) - f.y * recurve;
+          const pz = center[2] + fDir.z * 0.18 * scale + pDir.z * (t * len) + pSide.z * (s * wid + wave) - f.z * recurve;
+
+          if (t > 0.72) lerpColor(redMid, goldTip, (t - 0.72) / 0.28, tmp);
+          else lerpColor(redBase, redMid, t / 0.72, tmp);
+
+          cb.add(px, py, pz, jitterColor(tmp, 0.05), randRange(0.85, 1.3));
+        }
+
+        // 6 sweeping long stamens curving upward
+        for (let i = 0; i < stamenPts; i++) {
+          const sIdx = i % 6;
+          const sAng = (sIdx / 6) * Math.PI * 2 + 0.25;
+          const sDir = new THREE.Vector3()
+            .addScaledVector(r, Math.cos(sAng) * 0.75)
+            .addScaledVector(u, Math.sin(sAng) * 0.75)
+            .addScaledVector(f, 0.65)
+            .normalize();
+
+          const t = rand();
+          const len = 1.65 * scale * t;
+          const sweepUp = Math.pow(t, 1.7) * 0.85 * scale;
+          const isTip = t > 0.94;
+          const spread = isTip ? 0.045 * scale : 0.012 * scale;
+
+          const px = center[0] + fDir.x * 0.22 * scale + sDir.x * len + (rand() - 0.5) * spread;
+          const py = center[1] + fDir.y * 0.22 * scale + sDir.y * len + sweepUp + (rand() - 0.5) * spread;
+          const pz = center[2] + fDir.z * 0.22 * scale + sDir.z * len + (rand() - 0.5) * spread;
+
+          const col = isTip ? [1.0, 0.85, 0.22] : (t > 0.6 ? redMid : redBase);
+          cb.add(px, py, pz, jitterColor(col, 0.05), isTip ? 1.45 : 0.85);
+        }
+      }
+    }
+
+    function generateSpiderLily(cb) {
+      const stemBase = [0.18, 0.48, 0.14];
+      const stemTip = [0.36, 0.72, 0.22];
+      const heads = [
+        { pos: [0.0, 1.55, 0.0], scale: 1.12, count: 23000 },
+        { pos: [-1.15, 0.95, 0.35], scale: 0.95, count: 19000 },
+        { pos: [1.15, 1.05, -0.25], scale: 0.95, count: 19000 }
+      ];
+
+      heads.forEach(h => {
+        cb.addStem(
+          [0, -2.9, 0],
+          [h.pos[0] * 0.2, -1.3, h.pos[2] * 0.2],
+          [h.pos[0] * 0.8, h.pos[1] * 0.45, h.pos[2] * 0.8],
+          h.pos,
+          0.06, 0.04, 3000, stemBase, stemTip
+        );
+        buildSpiderLilyHead(cb, h.pos, h.scale, h.count);
+      });
+
+      // Slender arching basal leaves
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        cb.addLeaf([0, -2.7, 0], [Math.cos(a) * 0.8, 0.55, Math.sin(a) * 0.8], [0, 1, 0], 1.8, 0.16, 0.45, 800, [0.12, 0.40, 0.12], [0.30, 0.65, 0.18]);
+      }
+    }
+
+    // 4. SUNFLOWER
+    function buildSunflowerHead(cb, center, dir, scale, count) {
+      const { f, r, u } = makeBasis(dir);
+      const diskPts = Math.floor(count * 0.38);
+      const petalPts = count - diskPts;
+
+      const darkCenter = [0.16, 0.07, 0.02];
+      const amberRing = [0.58, 0.26, 0.03];
+      const pollenGold = [0.92, 0.58, 0.05];
+      const tmp = [0, 0, 0];
+
+      // Phyllotaxis Fibonacci seed disk
+      const goldenAngle = 2.3999632;
+      const diskRadius = 0.62 * scale;
+      for (let i = 0; i < diskPts; i++) {
+        const t = Math.sqrt(i / diskPts);
+        const rad = t * diskRadius;
+        const theta = i * goldenAngle;
+        const dome = Math.cos(t * Math.PI * 0.5) * 0.14 * scale;
+
+        const px = center[0] + r.x * (Math.cos(theta) * rad) + u.x * (Math.sin(theta) * rad) + f.x * dome;
+        const py = center[1] + r.y * (Math.cos(theta) * rad) + u.y * (Math.sin(theta) * rad) + f.y * dome;
+        const pz = center[2] + r.z * (Math.cos(theta) * rad) + u.z * (Math.sin(theta) * rad) + f.z * dome;
+
+        if (t < 0.65) lerpColor(darkCenter, amberRing, t / 0.65, tmp);
+        else lerpColor(amberRing, pollenGold, (t - 0.65) / 0.35, tmp);
+
+        cb.add(px, py, pz, jitterColor(tmp, 0.05), randRange(0.85, 1.3));
+      }
+
+      // 2 staggered rings of ray petals
+      const numPetals = 42;
+      const perPetal = Math.floor(petalPts / numPetals);
+      const baseYellow = [0.96, 0.58, 0.03];
+      const tipYellow = [1.0, 0.90, 0.20];
+
+      for (let p = 0; p < numPetals; p++) {
+        const ring = p % 2;
+        const angle = (p / numPetals) * Math.PI * 2;
+        const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(angle)).addScaledVector(u, Math.sin(angle)).normalize();
+        const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+        const pLen = (0.85 + (ring === 0 ? 0.12 : 0.0)) * scale;
+        const pWid = 0.145 * scale;
+
+        for (let i = 0; i < perPetal; i++) {
+          const t = Math.pow(rand(), 0.8);
+          const s = rand() * 2 - 1;
+          const w = Math.sin(Math.pow(t, 0.65) * Math.PI) * pWid;
+          const radial = diskRadius * 0.90 + t * pLen;
+          const forward = (ring === 0 ? -0.04 : 0.04) * scale + Math.sin(t * Math.PI * 0.7) * 0.08 * scale - t * t * 0.12 * scale;
+
+          const px = center[0] + pDir.x * radial + pSide.x * (s * w) + f.x * forward;
+          const py = center[1] + pDir.y * radial + pSide.y * (s * w) + f.y * forward;
+          const pz = center[2] + pDir.z * radial + pSide.z * (s * w) + f.z * forward;
+
+          lerpColor(baseYellow, tipYellow, t, tmp);
+          cb.add(px, py, pz, jitterColor(tmp, 0.04), randRange(0.85, 1.3));
+        }
+      }
+    }
+
+    function generateSunflower(cb) {
+      const stemBase = [0.16, 0.42, 0.10];
+      const stemTip = [0.30, 0.64, 0.16];
+      const heads = [
+        { pos: [0.0, 1.45, 0.15], dir: [0.02, 0.32, 0.95], scale: 1.18, count: 22500 },
+        { pos: [-1.25, 0.65, 0.40], dir: [-0.42, 0.25, 0.87], scale: 0.95, count: 19500 },
+        { pos: [1.20, 0.55, 0.20], dir: [0.40, 0.22, 0.89], scale: 0.92, count: 19500 }
+      ];
+
+      heads.forEach(h => {
+        cb.addStem(
+          [0, -2.9, 0],
+          [h.pos[0] * 0.25, -1.5, h.pos[2] * 0.25],
+          [h.pos[0] * 0.75, h.pos[1] * 0.4, h.pos[2] * 0.75],
+          h.pos,
+          0.09, 0.06, 2600, stemBase, stemTip
+        );
+        buildSunflowerHead(cb, h.pos, h.dir, h.scale, h.count);
+      });
+
+      const leaves = [
+        { o: [-0.08, -1.4, 0.08], d: [-0.88, 0.25, 0.35], u: [0, 1, 0], l: 1.5, w: 0.65 },
+        { o: [0.08, -1.1, 0.05], d: [0.88, 0.25, 0.32], u: [0, 1, 0], l: 1.45, w: 0.62 },
+        { o: [0.0, -1.9, -0.05], d: [0.15, 0.30, -0.92], u: [0, 1, 0], l: 1.35, w: 0.56 }
+      ];
+      leaves.forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.3, 1900, [0.14, 0.38, 0.10], [0.32, 0.62, 0.18]));
+    }
+
+    // 5. LAVENDER
+    function generateLavender(cb) {
+      const numStalks = 16;
+      const perStalk = Math.floor(TOTAL_PARTICLES / numStalks);
+      const stemBase = [0.22, 0.38, 0.24];
+      const stemTip = [0.38, 0.56, 0.38];
+
+      const deepViolet = [0.34, 0.12, 0.68];
+      const midLav = [0.58, 0.38, 0.92];
+      const lightLilac = [0.84, 0.72, 1.0];
+      const tmp = [0, 0, 0];
+
+      for (let s = 0; s < numStalks; s++) {
+        const angle = (s / numStalks) * Math.PI * 2 + randRange(-0.15, 0.15);
+        const spread = s === 0 ? 0.05 : randRange(0.28, 0.95);
+        const topY = randRange(1.5, 2.55);
+        const topX = Math.cos(angle) * spread;
+        const topZ = Math.sin(angle) * spread;
+
+        const stemPts = Math.floor(perStalk * 0.28);
+        const spikePts = perStalk - stemPts;
+
+        cb.addStem(
+          [topX * 0.08, -2.9, topZ * 0.08],
+          [topX * 0.25, -1.2, topZ * 0.25],
+          [topX * 0.75, 0.4, topZ * 0.75],
+          [topX, topY, topZ],
+          0.032, 0.02, stemPts, stemBase, stemTip
+        );
+
+        // Spike occupies top 1.15 units of the stalk
+        const spikeLen = randRange(0.95, 1.35);
+        const whorls = 14;
+        for (let i = 0; i < spikePts; i++) {
+          const wIdx = Math.floor(rand() * whorls);
+          const t = (wIdx + randRange(-0.25, 0.25)) / whorls;
+          const clampedT = Math.min(1, Math.max(0, t));
+          const y = topY - spikeLen * (1 - clampedT);
+
+          // Follow gentle curve toward top
+          const cx = topX * (0.75 + 0.25 * clampedT);
+          const cz = topZ * (0.75 + 0.25 * clampedT);
+
+          const floretAng = rand() * Math.PI * 2;
+          const taper = Math.sin(clampedT * Math.PI * 0.85 + 0.25);
+          const rad = randRange(0.03, 0.16) * (0.55 + 0.65 * taper);
+
+          const px = cx + Math.cos(floretAng) * rad;
+          const py = y + (rand() - 0.5) * 0.08;
+          const pz = cz + Math.sin(floretAng) * rad;
+
+          if (clampedT > 0.65) lerpColor(midLav, lightLilac, (clampedT - 0.65) / 0.35, tmp);
+          else lerpColor(deepViolet, midLav, clampedT / 0.65, tmp);
+
+          cb.add(px, py, pz, jitterColor(tmp, 0.07), randRange(0.85, 1.35));
+        }
+      }
+    }
+
+    // 6. HYDRANGEA
+    function buildHydrangeaCluster(cb, center, radius, palette, count) {
+      const numFlorets = 82;
+      const perFloret = Math.floor(count / numFlorets);
+      const goldenAngle = 2.3999632;
+      const tmp = [0, 0, 0];
+
+      for (let fl = 0; fl < numFlorets; fl++) {
+        // Fibonacci hemisphere/sphere distribution
+        const t = (fl + 0.5) / numFlorets;
+        const phi = Math.acos(1 - 1.35 * t); // upper ~75% of sphere
+        const theta = fl * goldenAngle;
+
+        const nx = Math.sin(phi) * Math.cos(theta);
+        const ny = Math.cos(phi);
+        const nz = Math.sin(phi) * Math.sin(theta);
+
+        const rDist = radius * randRange(0.90, 1.06);
+        const fx = center[0] + nx * rDist;
+        const fy = center[1] + ny * rDist;
+        const fz = center[2] + nz * rDist;
+
+        const { f, r, u } = makeBasis([nx, ny, nz]);
+        const floretScale = radius * 0.20 * randRange(0.85, 1.15);
+
+        // Pick floret color variation from palette
+        const mix = rand();
+        const baseC = [0, 0, 0];
+        lerpColor(palette[0], palette[1], mix, baseC);
+
+        for (let i = 0; i < perFloret; i++) {
+          if (i < 12) {
+            // Tiny cream/yellow center
+            cb.add(
+              fx + (rand() - 0.5) * 0.04,
+              fy + (rand() - 0.5) * 0.04,
+              fz + (rand() - 0.5) * 0.04,
+              [0.98, 0.94, 0.72], 1.1
+            );
+            continue;
+          }
+          // 4 rounded petals per floret
+          const pIdx = i % 4;
+          const pAng = (pIdx / 4) * Math.PI * 2 + fl * 0.4;
+          const pDir = new THREE.Vector3().addScaledVector(r, Math.cos(pAng)).addScaledVector(u, Math.sin(pAng)).normalize();
+          const pSide = new THREE.Vector3().crossVectors(f, pDir).normalize();
+
+          const pt = Math.pow(rand(), 0.7);
+          const ps = rand() * 2 - 1;
+          const w = Math.sin(pt * Math.PI) * floretScale * 0.72;
+          const dist = pt * floretScale;
+          const cup = Math.sin(pt * Math.PI * 0.5) * 0.03;
+
+          const px = fx + pDir.x * dist + pSide.x * (ps * w) + f.x * cup;
+          const py = fy + pDir.y * dist + pSide.y * (ps * w) + f.y * cup;
+          const pz = fz + pDir.z * dist + pSide.z * (ps * w) + f.z * cup;
+
+          lerpColor(baseC, palette[2], pt * 0.75, tmp);
+          cb.add(px, py, pz, jitterColor(tmp, 0.05), randRange(0.8, 1.25));
+        }
+      }
+    }
+
+    function generateHydrangea(cb) {
+      const stemBase = [0.15, 0.38, 0.12];
+      const stemTip = [0.28, 0.58, 0.18];
+
+      const clusters = [
+        {
+          pos: [-0.85, 1.35, 0.10],
+          rad: 0.98,
+          palette: [[0.18, 0.52, 0.96], [0.42, 0.74, 1.0], [0.78, 0.90, 1.0]], // Sky Blue
+          count: 21500
+        },
+        {
+          pos: [0.92, 0.95, 0.18],
+          rad: 0.95,
+          palette: [[0.78, 0.22, 0.56], [0.94, 0.44, 0.72], [1.0, 0.78, 0.88]], // Rose Pink
+          count: 21500
+        },
+        {
+          pos: [-0.15, 0.25, 0.65],
+          rad: 0.88,
+          palette: [[0.38, 0.32, 0.88], [0.62, 0.52, 0.98], [0.85, 0.80, 1.0]], // Periwinkle Lilac
+          count: 19500
+        }
+      ];
+
+      clusters.forEach(cl => {
+        cb.addStem(
+          [0, -2.9, 0],
+          [cl.pos[0] * 0.25, -1.6, cl.pos[2] * 0.25],
+          [cl.pos[0] * 0.75, cl.pos[1] * 0.3, cl.pos[2] * 0.75],
+          cl.pos,
+          0.08, 0.05, 2200, stemBase, stemTip
+        );
+        buildHydrangeaCluster(cb, cl.pos, cl.rad, cl.palette, cl.count);
+      });
+
+      const leaves = [
+        { o: [-0.15, -1.2, 0.1], d: [-0.85, 0.25, 0.42], u: [0, 1, 0], l: 1.5, w: 0.72 },
+        { o: [0.15, -1.1, 0.1], d: [0.85, 0.22, 0.40], u: [0, 1, 0], l: 1.48, w: 0.70 },
+        { o: [0.0, -1.6, -0.1], d: [0.05, 0.30, -0.92], u: [0, 1, 0], l: 1.4, w: 0.66 },
+        { o: [0.0, -1.5, 0.2], d: [0.1, 0.15, 0.95], u: [0, 1, 0], l: 1.3, w: 0.60 }
+      ];
+      leaves.forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.28, 1450, [0.10, 0.36, 0.12], [0.28, 0.62, 0.20]));
+    }
+
+    // 7. MIXED BOUQUET
+    function generateBouquet(cb) {
+      const stemBase = [0.15, 0.40, 0.12];
+      const stemTip = [0.30, 0.64, 0.18];
+
+      const items = [
+        { pos: [0.55, 1.45, -0.25], fn: () => buildSunflowerHead(cb, [0.55, 1.45, -0.25], [0.22, 0.35, 0.91], 0.96, 13500) },
+        { pos: [1.05, 0.45, 0.20], fn: () => buildHydrangeaCluster(cb, [1.05, 0.45, 0.20], 0.78, [[0.20, 0.56, 0.96], [0.46, 0.76, 1.0], [0.80, 0.92, 1.0]], 13000) },
+        { pos: [-0.88, 0.20, 0.45], fn: () => buildRoseHead(cb, [-0.88, 0.20, 0.45], [-0.35, 0.55, 0.76], 0.95, 11500) },
+        { pos: [0.12, -0.18, 0.68], fn: () => buildRoseHead(cb, [0.12, -0.18, 0.68], [0.08, 0.45, 0.89], 0.88, 10500) },
+        { pos: [-0.12, 0.62, 0.35], fn: () => buildLilyHead(cb, [-0.12, 0.62, 0.35], [-0.08, 0.42, 0.90], 0.86, 11000) },
+        { pos: [-1.05, 1.42, -0.20], fn: () => buildSpiderLilyHead(cb, [-1.05, 1.42, -0.20], 0.85, 8500) }
+      ];
+
+      items.forEach(it => {
+        cb.addStem(
+          [0, -2.9, 0],
+          [it.pos[0] * 0.2, -1.5, it.pos[2] * 0.2],
+          [it.pos[0] * 0.75, it.pos[1] * 0.35, it.pos[2] * 0.75],
+          it.pos,
+          0.07, 0.045, 1000, stemBase, stemTip
+        );
+        it.fn();
+      });
+
+      const leaves = [
+        { o: [-0.15, -1.4, 0.1], d: [-0.88, 0.25, 0.38], u: [0, 1, 0], l: 1.5, w: 0.46 },
+        { o: [0.15, -1.4, 0.1], d: [0.88, 0.25, 0.35], u: [0, 1, 0], l: 1.5, w: 0.46 },
+        { o: [0.0, -1.6, -0.1], d: [0.0, 0.35, -0.92], u: [0, 1, 0], l: 1.4, w: 0.42 },
+        { o: [0.0, -1.5, 0.2], d: [0.05, 0.20, 0.95], u: [0, 1, 0], l: 1.25, w: 0.38 }
+      ];
+      leaves.forEach(lf => cb.addLeaf(lf.o, lf.d, lf.u, lf.l, lf.w, 0.28, 750, [0.12, 0.38, 0.12], [0.30, 0.64, 0.20]));
+    }
+
+    function buildFlowerData(type) {
+      seedRng(202612 + type.length * 97 + type.charCodeAt(0) * 31);
+      const cb = new CloudBuilder();
+      switch (type) {
+        case 'lily': generateLily(cb); break;
+        case 'rose': generateRose(cb); break;
+        case 'spider-lily': generateSpiderLily(cb); break;
+        case 'sunflower': generateSunflower(cb); break;
+        case 'lavender': generateLavender(cb); break;
+        case 'hydrangea': generateHydrangea(cb); break;
+        case 'bouquet':
+        default: generateBouquet(cb); break;
+      }
+
+      const posArr = new Float32Array(TOTAL_PARTICLES * 3);
+      const colArr = new Float32Array(TOTAL_PARTICLES * 3);
+      const sizeArr = new Float32Array(TOTAL_PARTICLES);
+
+      const count = cb.sizes.length;
+      for (let i = 0; i < TOTAL_PARTICLES; i++) {
+        const src = i % count;
+        const i3 = i * 3;
+        const s3 = src * 3;
+        // Slight jitter when wrapping around so no exact duplicates overlap
+        const j = i >= count ? 0.015 : 0.0;
+        posArr[i3]     = cb.positions[s3]     + (j ? (rand() - 0.5) * j : 0);
+        posArr[i3 + 1] = cb.positions[s3 + 1] + (j ? (rand() - 0.5) * j : 0);
+        posArr[i3 + 2] = cb.positions[s3 + 2] + (j ? (rand() - 0.5) * j : 0);
+
+        colArr[i3]     = cb.colors[s3];
+        colArr[i3 + 1] = cb.colors[s3 + 1];
+        colArr[i3 + 2] = cb.colors[s3 + 2];
+
+        sizeArr[i] = cb.sizes[src];
+      }
+      return { posArr, colArr, sizeArr };
+    }
+
+    // --- THREE.JS SETUP ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.5, 7.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 1);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 3.2;
+    controls.maxDistance = 14.0;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.45;
+    controls.target.set(0, -0.25, 0);
+
+    // Pause auto-rotate briefly while dragging
+    controls.addEventListener('start', () => { controls.autoRotate = false; });
+
+    // Geometry & Shader
+    const geometry = new THREE.BufferGeometry();
+    const initial = buildFlowerData('bouquet');
+
+    const prevPos = new Float32Array(initial.posArr);
+    const targetPos = new Float32Array(initial.posArr);
+    const prevCol = new Float32Array(initial.colArr);
+    const targetCol = new Float32Array(initial.colArr);
+    const prevSize = new Float32Array(initial.sizeArr);
+    const targetSize = new Float32Array(initial.sizeArr);
+    const seeds = new Float32Array(TOTAL_PARTICLES);
+    for (let i = 0; i < TOTAL_PARTICLES; i++) seeds[i] = Math.random();
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(targetPos, 3));
+    geometry.setAttribute('aPrevPos', new THREE.BufferAttribute(prevPos, 3));
+    geometry.setAttribute('aColor', new THREE.BufferAttribute(targetCol, 3));
+    geometry.setAttribute('aPrevColor', new THREE.BufferAttribute(prevCol, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(targetSize, 1));
+    geometry.setAttribute('aPrevSize', new THREE.BufferAttribute(prevSize, 1));
+    geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uMorph: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+      },
+      vertexShader: `
+        attribute vec3 aPrevPos;
+        attribute vec3 aColor;
+        attribute vec3 aPrevColor;
+        attribute float aSize;
+        attribute float aPrevSize;
+        attribute float aSeed;
+
+        uniform float uTime;
+        uniform float uMorph;
+        uniform float uPixelRatio;
+
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          // Staggered organic bloom progress
+          float delay = aSeed * 0.22;
+          float t = clamp((uMorph - delay) / (1.0 - delay), 0.0, 1.0);
+          float ease = 1.0 - pow(1.0 - t, 3.0);
+
+          // Gather into a glowing vertical bud mid-transition, then unfurl
+          float budFactor = sin(ease * 3.14159265);
+          vec3 mixed = mix(aPrevPos, position, ease);
+          vec3 budPos = vec3(mixed.x * 0.14, mixed.y * 0.45 - 1.25, mixed.z * 0.14);
+
+          // Subtle spiral twist during bloom
+          float twist = budFactor * 1.6 * (aSeed - 0.5);
+          float cs = cos(twist);
+          float sn = sin(twist);
+          vec3 pos = mix(mixed, budPos, budFactor * 0.72);
+          pos.xz = mat2(cs, -sn, sn, cs) * pos.xz;
+
+          // Gentle living breeze sway
+          float heightFactor = smoothstep(-2.5, 2.0, pos.y);
+          pos.x += sin(uTime * 1.15 + pos.y * 0.7 + aSeed * 6.283) * 0.032 * heightFactor;
+          pos.z += cos(uTime * 0.95 + pos.x * 0.6 + aSeed * 6.283) * 0.028 * heightFactor;
+
+          vColor = mix(aPrevColor, aColor, ease);
+          // Warm ember shimmer during bud collapse
+          vColor = mix(vColor, vColor * 1.35 + vec3(0.12, 0.04, 0.02), budFactor * 0.45);
+          vAlpha = 0.88 + 0.12 * sin(uTime * 2.2 + aSeed * 12.0);
+
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+
+          float size = mix(aPrevSize, aSize, ease);
+          gl_PointSize = clamp(size * uPixelRatio * (34.0 / max(1.0, -mvPosition.z)), 1.5, 16.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          vec2 uv = gl_PointCoord - vec2(0.5);
+          float d = length(uv);
+          if (d > 0.5) discard;
+
+          float core = smoothstep(0.5, 0.08, d);
+          float glow = exp(-d * d * 9.0);
+          vec3 finalCol = vColor * (0.92 + glow * 0.42);
+          gl_FragColor = vec4(finalCol, core * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: true,
+      depthTest: true
+    });
+
+    const points = new THREE.Points(geometry, material);
+    scene.add(points);
+
+    // Morph state
+    let morphProgress = 0.0;
+    let isMorphing = true;
+    const cache = new Map([['bouquet', initial]]);
+
+    function switchFlower(type) {
+      const meta = SPECIES_META[type] || SPECIES_META.bouquet;
+      document.getElementById('species-name').textContent = meta.name;
+      document.getElementById('species-latin').textContent = meta.latin;
+
+      let data = cache.get(type);
+      if (!data) {
+        data = buildFlowerData(type);
+        cache.set(type, data);
+      }
+
+      // Snapshot current target as previous
+      prevPos.set(targetPos);
+      prevCol.set(targetCol);
+      prevSize.set(targetSize);
+
+      targetPos.set(data.posArr);
+      targetCol.set(data.colArr);
+      targetSize.set(data.sizeArr);
+
+      geometry.attributes.aPrevPos.needsUpdate = true;
+      geometry.attributes.position.needsUpdate = true;
+      geometry.attributes.aPrevColor.needsUpdate = true;
+      geometry.attributes.aColor.needsUpdate = true;
+      geometry.attributes.aPrevSize.needsUpdate = true;
+      geometry.attributes.aSize.needsUpdate = true;
+
+      morphProgress = 0.0;
+      isMorphing = true;
+      material.uniforms.uMorph.value = 0.0;
+    }
+
+    // UI Binding
+    const buttons = document.querySelectorAll('.flower-btn');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('active')) return;
+        buttons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        switchFlower(btn.dataset.flower);
+      });
+    });
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      const pr = Math.min(window.devicePixelRatio, 2);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(pr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      material.uniforms.uPixelRatio.value = pr;
+    });
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      material.uniforms.uTime.value += dt;
+
+      if (isMorphing) {
+        morphProgress = Math.min(1.0, morphProgress + dt * 0.68);
+        material.uniforms.uMorph.value = morphProgress;
+        if (morphProgress >= 1.0) isMorphing = false;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
