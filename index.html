@@ -1395,11 +1395,6 @@
         case 'bouquet':
         default: generateBouquet(cb); break;
       }
-      // Subtle ambient floating pollen & firefly motes around every flower
-      for (let i = 0; i < 1400; i++) {
-        const a = rand() * Math.PI * 2, rad = randRange(1.25, 2.75);
-        cb.add(Math.cos(a) * rad, randRange(-2.2, 2.6), Math.sin(a) * rad, rand() < 0.55 ? [1.0, 0.88, 0.56] : [1.0, 0.78, 0.88], randRange(0.75, 1.45));
-      }
       const posArr = new Float32Array(TOTAL_PARTICLES * 3);
       const colArr = new Float32Array(TOTAL_PARTICLES * 3);
       const sizeArr = new Float32Array(TOTAL_PARTICLES);
