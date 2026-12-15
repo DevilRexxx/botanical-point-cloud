@@ -1,12 +1,12 @@
 🌿 Botanical Point Cloud
 
-<h3 align="center">Nature, Reimagined Through 160,000 Particles.</h3><p align="center">
+<h3 align="center">Nature, Reimagined Through 320,000 Particles.</h3><p align="center">
   An immersive interactive 3D botanical visualization experience featuring 22 unique flower formations, procedural particle geometry, custom GLSL shaders, and organic bloom morphing.
 </p><p align="center">
   <img src="https://img.shields.io/badge/THREE.JS-r160-black?style=for-the-badge&logo=threedotjs" />
   <img src="https://img.shields.io/badge/WEBGL-GPU%20RENDERING-blue?style=for-the-badge" />
   <img src="https://img.shields.io/badge/GLSL-CUSTOM%20SHADERS-purple?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/PARTICLES-160K-00C896?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/PARTICLES-320K-00C896?style=for-the-badge" />
 </p><p align="center">
   <img src="https://img.shields.io/badge/BOTANICAL%20MODES-22-green?style=flat-square" />
   <img src="https://img.shields.io/badge/JavaScript-ES6+-yellow?style=flat-square&logo=javascript" />
@@ -21,7 +21,7 @@
 
 Botanical Point Cloud is an experimental interactive 3D generative art project that transforms the beauty of nature into a mesmerizing world of particles.
 
-Built with Three.js, WebGL, JavaScript, and custom GLSL shaders, the experience uses 160,000 procedural particles to recreate 22 different botanical formations.
+Built with Three.js, WebGL, JavaScript, and custom GLSL shaders, the experience uses 320,000 procedural particles to recreate 22 different botanical formations.
 
 From delicate cherry blossoms to elegant orchids and vibrant sunflowers, every botanical structure is generated through mathematical positioning, procedural geometry, and carefully designed color distributions.
 
@@ -35,7 +35,7 @@ Explore 22 unique procedural flower formations, each with its own structure, col
 
 ⚡ Advanced Particle Engine
 
-- 160,000 procedural particles.
+- 320,000 procedural particles.
 - GPU-accelerated 3D rendering.
 - Custom vertex shaders.
 - Custom fragment shaders.
@@ -240,7 +240,7 @@ If you enjoy this project or find it interesting:
 <p align="center">
   <h2 align="center">🌿 BOTANICAL POINT CLOUD</h2>
   <p align="center">
-    <i>22 Botanical Forms. 160,000 Particles. Infinite Possibilities.</i>
+    <i>22 Botanical Forms. 320,000 Particles. Infinite Possibilities.</i>
   </p>
   <p align="center">
     Crafted with ❤️ and Creative Code by <strong>DevilRexxx</strong>
